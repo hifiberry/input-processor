@@ -217,10 +217,15 @@ def test_declick_is_off_by_default(plugin):
     assert max(output) == pytest.approx(0.9)
 
 
-@pytest.mark.xfail(strict=True, reason="the plugin does not create the directory")
 def test_settings_are_stored_the_first_time(plugin, home):
     plugin(STORE=1).run([0.0] * 16)
     assert (home / ".state/ladspa/riaa.ini").exists()
+
+
+def test_reports_when_settings_cannot_be_stored(plugin, home, capfd):
+    (home / ".state").write_text("a file, not a directory")
+    plugin(STORE=1).run([0.0] * 16)
+    assert "Cannot save settings" in capfd.readouterr().err
 
 
 def test_settings_are_stored_and_loaded(plugin, home):

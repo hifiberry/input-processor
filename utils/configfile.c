@@ -8,6 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <pwd.h>
 #include <sys/types.h>
 #include "configfile.h"
@@ -168,14 +170,45 @@ int config_set(PluginConfig *config, const char *key, const char *value) {
     return 0;
 }
 
+// Create the directory a file is in, including its parents
+static int create_parent_dirs(const char *filepath) {
+    char *path = strdup(filepath);
+    if (!path) {
+        return -1;
+    }
+    
+    int result = 0;
+    for (char *p = strchr(path + 1, '/'); p; p = strchr(p + 1, '/')) {
+        *p = '\0';
+        if (mkdir(path, 0755) != 0 && errno != EEXIST) {
+            // An existing parent may refuse mkdir with another error
+            struct stat st;
+            int mkdir_error = errno;
+            if (stat(path, &st) != 0) {
+                errno = mkdir_error;
+                result = -1;
+                break;
+            }
+        }
+        *p = '/';
+    }
+    
+    free(path);
+    return result;
+}
+
 // Save configuration to INI file
 int config_save(const char *filepath, const PluginConfig *config) {
     if (!filepath || !config) {
         return -1;
     }
     
-    FILE *fp = fopen(filepath, "w");
+    FILE *fp = NULL;
+    if (create_parent_dirs(filepath) == 0) {
+        fp = fopen(filepath, "w");
+    }
     if (!fp) {
+        fprintf(stderr, "Cannot save settings to %s: %s\n", filepath, strerror(errno));
         return -1;
     }
     
