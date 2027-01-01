@@ -1,0 +1,25 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The Debian release the package is built for
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends gcc libc6-dev make ladspa-sdk lv2-dev libsndfile1-dev python3-pytest
+      - name: Build
+        run: make all
+      - name: Run tests
+        run: python3 -m pytest tests -v
